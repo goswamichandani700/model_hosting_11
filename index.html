@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fashion Return Prediction</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand fw-semibold">Fashion Return Prediction</span>
+            <div class="d-flex align-items-center gap-2">
+                <span id="apiStatusBadge" class="badge text-bg-secondary">Checking API...</span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-5">
+        <div class="row g-4">
+            <!-- Input Form -->
+            <div class="col-lg-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                        <h5 class="mb-0">Order Details</h5>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="loadSampleBtn" class="btn btn-outline-primary btn-sm">Load Sample</button>
+                            <button type="button" id="resetBtn" class="btn btn-outline-secondary btn-sm">Reset</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <form id="predictForm" novalidate>
+                            <!-- API Base URL -->
+                            <div class="mb-4">
+                                <label for="apiBaseUrl" class="form-label fw-semibold">API Base URL</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="url" class="form-control" id="apiBaseUrl" value="http://127.0.0.1:8000" required>
+                                    <button type="button" id="checkHealthBtn" class="btn btn-outline-secondary">Check</button>
+                                </div>
+                            </div>
+
+                            <!-- Numerical Features -->
+                            <h6 class="text-uppercase text-muted small fw-bold mb-3">Order &amp; Customer Metrics</h6>
+                            <div class="row g-3 mb-4">
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="price_usd" class="form-label">Price (USD)</label>
+                                    <input type="number" class="form-control" id="price_usd" step="0.01" min="0.01" value="21.84" required>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="discount_pct" class="form-label">Discount (%)</label>
+                                    <input type="number" class="form-control" id="discount_pct" step="0.1" min="0" max="100" value="50" required>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="size_mismatch" class="form-label">Size Mismatch</label>
+                                    <input type="number" class="form-control" id="size_mismatch" step="0.1" value="0" required>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="customer_prior_orders" class="form-label">Prior Orders</label>
+                                    <input type="number" class="form-control" id="customer_prior_orders" step="1" min="0" value="9" required>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="customer_prior_return_rate" class="form-label">Prior Return Rate</label>
+                                    <input type="number" class="form-control" id="customer_prior_return_rate" step="0.001" min="0" max="1" value="0.124" required>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="avg_review_rating" class="form-label">Avg Review Rating</label>
+                                    <input type="number" class="form-control" id="avg_review_rating" step="0.01" min="0" max="5" value="3.94" required>
+                                </div>
+                                <div class="col-sm-6 col-md-6">
+                                    <label for="num_reviews" class="form-label">Number of Reviews</label>
+                                    <input type="number" class="form-control" id="num_reviews" step="1" min="0" value="122" required>
+                                </div>
+                                <div class="col-sm-6 col-md-6">
+                                    <label for="days_to_delivery" class="form-label">Days to Delivery</label>
+                                    <input type="number" class="form-control" id="days_to_delivery" step="1" min="0" value="3" required>
+                                </div>
+                            </div>
+
+                            <!-- Categorical Features -->
+                            <h6 class="text-uppercase text-muted small fw-bold mb-3">Product &amp; Marketplace</h6>
+                            <div class="row g-3 mb-4">
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="category" class="form-label">Category</label>
+                                    <select class="form-select" id="category" required></select>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="fabric" class="form-label">Fabric</label>
+                                    <select class="form-select" id="fabric" required></select>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <label for="marketplace_region" class="form-label">Region</label>
+                                    <select class="form-select" id="marketplace_region" required></select>
+                                </div>
+                                <div class="col-sm-6 col-md-6">
+                                    <label for="device" class="form-label">Device</label>
+                                    <select class="form-select" id="device" required></select>
+                                </div>
+                                <div class="col-sm-6 col-md-6">
+                                    <label for="fit_type" class="form-label">Fit Type</label>
+                                    <select class="form-select" id="fit_type" required></select>
+                                </div>
+                            </div>
+
+                            <!-- Binary Switches -->
+                            <h6 class="text-uppercase text-muted small fw-bold mb-3">Order Flags</h6>
+                            <div class="row g-3 mb-4">
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="ordered_multiple_sizes">
+                                        <label class="form-check-label" for="ordered_multiple_sizes">Ordered Multiple Sizes</label>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="reviews_read">
+                                        <label class="form-check-label" for="reviews_read">Reviews Read</label>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="size_chart_viewed" checked>
+                                        <label class="form-check-label" for="size_chart_viewed">Size Chart Viewed</label>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="model_shown">
+                                        <label class="form-check-label" for="model_shown">Model Shown</label>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="return_shipping_free" checked>
+                                        <label class="form-check-label" for="return_shipping_free">Free Return Shipping</label>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="is_gift">
+                                        <label class="form-check-label" for="is_gift">Is Gift</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-grid">
+                                <button type="submit" id="submitBtn" class="btn btn-primary btn-lg">
+                                    <span id="submitSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status" aria-hidden="true"></span>
+                                    Predict Return
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Prediction Result -->
+            <div class="col-lg-4">
+                <div class="card shadow-sm sticky-top" style="top: 1.5rem;">
+                    <div class="card-header bg-white py-3">
+                        <h5 class="mb-0">Prediction Result</h5>
+                    </div>
+                    <div class="card-body">
+                        <div id="emptyState" class="text-center text-muted py-4">
+                            <p class="mb-0">Submit order details to get a return prediction.</p>
+                        </div>
+
+                        <div id="errorAlert" class="alert alert-danger d-none" role="alert"></div>
+
+                        <div id="resultPanel" class="d-none">
+                            <div id="resultAlert" class="alert mb-4" role="alert">
+                                <div class="small text-uppercase fw-bold opacity-75">Prediction (<span id="predictionCode"></span>)</div>
+                                <div id="resultText" class="fs-4 fw-bold"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                    <span>Return Probability</span>
+                                    <span id="returnProbText">0%</span>
+                                </div>
+                                <div class="progress" style="height: 12px;">
+                                    <div id="returnProbBar" class="progress-bar bg-danger" role="progressbar" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                    <span>No Return Probability</span>
+                                    <span id="noReturnProbText">0%</span>
+                                </div>
+                                <div class="progress" style="height: 12px;">
+                                    <div id="noReturnProbBar" class="progress-bar bg-success" role="progressbar" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="small text-muted fw-semibold mb-1">Raw Response</div>
+                                <pre id="rawJson" class="bg-light border rounded p-2 small mb-0"></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const DEFAULT_CATEGORIES = {
+            category: ["accessories", "activewear", "dress", "jacket", "jeans", "knitwear", "lingerie", "shoes", "t_shirt", "trousers"],
+            fabric: ["blend", "cotton", "cotton_stretch", "denim", "jersey", "linen", "polyester", "silk", "wool"],
+            marketplace_region: ["CN", "DE", "ES", "FR", "IT", "NL", "PL", "UK", "US"],
+            device: ["desktop", "mobile", "tablet"],
+            fit_type: ["oversized", "regular", "slim", "true_to_size"]
+        };
+
+        const SAMPLE_INPUT = {
+            price_usd: 21.84,
+            discount_pct: 50,
+            size_mismatch: 0,
+            customer_prior_orders: 9,
+            customer_prior_return_rate: 0.124,
+            avg_review_rating: 3.94,
+            num_reviews: 122,
+            days_to_delivery: 3,
+            category: "accessories",
+            fabric: "blend",
+            marketplace_region: "ES",
+            device: "desktop",
+            fit_type: "regular",
+            ordered_multiple_sizes: 0,
+            reviews_read: 0,
+            size_chart_viewed: 1,
+            model_shown: 0,
+            return_shipping_free: 1,
+            is_gift: 0
+        };
+
+        const FLOAT_FIELDS = ["price_usd", "discount_pct", "size_mismatch", "customer_prior_return_rate", "avg_review_rating"];
+        const INT_FIELDS = ["customer_prior_orders", "num_reviews", "days_to_delivery"];
+        const CATEGORY_FIELDS = ["category", "fabric", "marketplace_region", "device", "fit_type"];
+        const BINARY_FIELDS = ["ordered_multiple_sizes", "reviews_read", "size_chart_viewed", "model_shown", "return_shipping_free", "is_gift"];
+
+        const apiBaseUrlInput = document.getElementById("apiBaseUrl");
+        const apiStatusBadge = document.getElementById("apiStatusBadge");
+        const predictForm = document.getElementById("predictForm");
+        const submitBtn = document.getElementById("submitBtn");
+        const submitSpinner = document.getElementById("submitSpinner");
+        const emptyState = document.getElementById("emptyState");
+        const errorAlert = document.getElementById("errorAlert");
+        const resultPanel = document.getElementById("resultPanel");
+
+        if (window.location.protocol.startsWith("http") && window.location.port === "8000") {
+            apiBaseUrlInput.value = window.location.origin;
+        }
+
+        function getApiBaseUrl() {
+            return apiBaseUrlInput.value.trim().replace(/\/+$/, "");
+        }
+
+        function populateCategorySelects(categoriesMap) {
+            for (const field of CATEGORY_FIELDS) {
+                const select = document.getElementById(field);
+                const previousValue = select.value;
+                const options = categoriesMap[field] || DEFAULT_CATEGORIES[field];
+                select.innerHTML = "";
+                for (const value of options) {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = value;
+                    select.appendChild(option);
+                }
+                if (previousValue && options.includes(previousValue)) {
+                    select.value = previousValue;
+                } else if (SAMPLE_INPUT[field] && options.includes(SAMPLE_INPUT[field])) {
+                    select.value = SAMPLE_INPUT[field];
+                }
+            }
+        }
+
+        function fillForm(data) {
+            for (const field of [...FLOAT_FIELDS, ...INT_FIELDS, ...CATEGORY_FIELDS]) {
+                document.getElementById(field).value = data[field];
+            }
+            for (const field of BINARY_FIELDS) {
+                document.getElementById(field).checked = Boolean(data[field]);
+            }
+        }
+
+        function buildPayload() {
+            const payload = {};
+            for (const field of FLOAT_FIELDS) {
+                payload[field] = parseFloat(document.getElementById(field).value);
+            }
+            for (const field of INT_FIELDS) {
+                payload[field] = parseInt(document.getElementById(field).value, 10);
+            }
+            for (const field of CATEGORY_FIELDS) {
+                payload[field] = document.getElementById(field).value;
+            }
+            for (const field of BINARY_FIELDS) {
+                payload[field] = document.getElementById(field).checked ? 1 : 0;
+            }
+            return payload;
+        }
+
+        async function checkApiAndLoadCategories() {
+            apiStatusBadge.className = "badge text-bg-secondary";
+            apiStatusBadge.textContent = "Checking API...";
+            const baseUrl = getApiBaseUrl();
+
+            try {
+                const healthRes = await fetch(`${baseUrl}/health`);
+                if (!healthRes.ok) {
+                    throw new Error(`Health check failed (${healthRes.status})`);
+                }
+                const health = await healthRes.json();
+                if (health.status === "running" && health.model_loaded) {
+                    apiStatusBadge.className = "badge text-bg-success";
+                    apiStatusBadge.textContent = "API Online";
+                } else {
+                    apiStatusBadge.className = "badge text-bg-warning";
+                    apiStatusBadge.textContent = "API Degraded";
+                }
+
+                const catRes = await fetch(`${baseUrl}/categories`);
+                if (catRes.ok) {
+                    const categories = await catRes.json();
+                    populateCategorySelects(categories);
+                }
+            } catch {
+                apiStatusBadge.className = "badge text-bg-danger";
+                apiStatusBadge.textContent = "API Offline";
+            }
+        }
+
+        function showError(message) {
+            emptyState.classList.add("d-none");
+            resultPanel.classList.add("d-none");
+            errorAlert.textContent = message;
+            errorAlert.classList.remove("d-none");
+        }
+
+        function showResult(data) {
+            emptyState.classList.add("d-none");
+            errorAlert.classList.add("d-none");
+            resultPanel.classList.remove("d-none");
+
+            const isReturn = data.prediction === 1;
+            const resultAlert = document.getElementById("resultAlert");
+            resultAlert.className = `alert mb-4 ${isReturn ? "alert-danger" : "alert-success"}`;
+
+            document.getElementById("predictionCode").textContent = data.prediction;
+            document.getElementById("resultText").textContent = data.result;
+
+            document.getElementById("returnProbText").textContent = `${data.return_probability}%`;
+            document.getElementById("returnProbBar").style.width = `${data.return_probability}%`;
+
+            document.getElementById("noReturnProbText").textContent = `${data.no_return_probability}%`;
+            document.getElementById("noReturnProbBar").style.width = `${data.no_return_probability}%`;
+
+            document.getElementById("rawJson").textContent = JSON.stringify(data, null, 2);
+        }
+
+        predictForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (!predictForm.checkValidity()) {
+                predictForm.classList.add("was-validated");
+                showError("Please fix the highlighted form fields before submitting.");
+                return;
+            }
+            predictForm.classList.remove("was-validated");
+
+            submitBtn.disabled = true;
+            submitSpinner.classList.remove("d-none");
+
+            try {
+                const response = await fetch(`${getApiBaseUrl()}/predict`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(buildPayload())
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    const detail = Array.isArray(data.detail)
+                        ? data.detail.map((item) => `${item.loc.join(".")}: ${item.msg}`).join("; ")
+                        : (data.detail || `Request failed with status ${response.status}`);
+                    showError(detail);
+                    return;
+                }
+
+                showResult(data);
+            } catch (error) {
+                showError(`Unable to connect to API at ${getApiBaseUrl()}: ${error.message}`);
+            } finally {
+                submitBtn.disabled = false;
+                submitSpinner.classList.add("d-none");
+            }
+        });
+
+        document.getElementById("loadSampleBtn").addEventListener("click", () => {
+            fillForm(SAMPLE_INPUT);
+        });
+
+        document.getElementById("resetBtn").addEventListener("click", () => {
+            predictForm.reset();
+            predictForm.classList.remove("was-validated");
+            populateCategorySelects(DEFAULT_CATEGORIES);
+            fillForm(SAMPLE_INPUT);
+            resultPanel.classList.add("d-none");
+            errorAlert.classList.add("d-none");
+            emptyState.classList.remove("d-none");
+        });
+
+        document.getElementById("checkHealthBtn").addEventListener("click", checkApiAndLoadCategories);
+
+        populateCategorySelects(DEFAULT_CATEGORIES);
+        fillForm(SAMPLE_INPUT);
+        checkApiAndLoadCategories();
+    </script>
+</body>
+</html>
